@@ -339,6 +339,27 @@ def main():
                 links_html += '<li><a href="' + url + '">' + name + "</a></li>"
             links_html += "</ul>"
             content = content + links_html
+        # 같은 제목의 글이 이미 있으면 새로 발행하지 않고 내용을 업데이트합니다.
+        # (기사 사진 추가 같은 수정용)
+        existing = http_json(
+            BLOGGER_API + "/blogs/" + blog_id + "/posts/search?q="
+            + urllib.parse.quote(title), access_token)
+        items = existing.get("items", [])
+        match = next((p for p in items if p.get("title") == title), None)
+        if match:
+            post = http_json(
+                BLOGGER_API + "/blogs/" + blog_id + "/posts/" + match["id"],
+                access_token, method="PUT", payload={
+                    "title": title,
+                    "content": content,
+                    "labels": labels,
+                })
+            print("기존 글을 업데이트했습니다.")
+            print("제목:", post.get("title"))
+            print("주소:", post.get("url"))
+            published.add(title)
+            save_published(published)
+            continue
         post_url = BLOGGER_API + "/blogs/" + blog_id + "/posts/"
         if draft:
             post_url += "?isDraft=true"
