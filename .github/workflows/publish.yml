@@ -1,0 +1,38 @@
+name: 핫트렌드랩 자동 발행
+
+on:
+  schedule:
+    # 매일 00:00 UTC = 오전 9시 KST
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 저장소 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 글 발행하기
+        env:
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+          LOCAL_DRAFTS_ONLY: "1"
+        run: python blogger_publish.py
+
+      - name: 발행한 글 목록 비우기
+        run: |
+          echo '[]' > drafts.json
+          git config user.name "hottrendlab-bot"
+          git config user.email "hottrendlab-bot@users.noreply.github.com"
+          git add drafts.json
+          git diff --cached --quiet || git commit -m "발행 완료, drafts.json 비우기"
+          git push
