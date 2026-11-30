@@ -2,8 +2,9 @@ name: 핫트렌드랩 자동 발행
 
 on:
   schedule:
-    # 매일 00:00 UTC = 오전 9시 KST
-    - cron: "0 0 * * *"
+    # 매일 00:07 UTC = 오전 9시 7분 KST
+    # 정각(00:00)은 Actions 부하가 가장 커서 예약 실행이 누락될 수 있어 7분 뒤로 옮김
+    - cron: "7 0 * * *"
   workflow_dispatch:
 
 jobs:
