@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -181,12 +182,19 @@ def http_json(url, token, method="GET", payload=None):
     req.add_header("Authorization", "Bearer " + token)
     if payload is not None:
         req.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.load(resp)
-    except urllib.error.HTTPError as e:
-        print("구글에서 온 에러 내용:", e.read().decode("utf-8", "ignore"))
-        raise
+    # 구글 API가 429(너무 많은 요청)를 내면 잠깐 기다렸다가 다시 시도합니다.
+    # 8개를 한 번에 올릴 때 터지는 속도 제한을 피하기 위함입니다.
+    for attempt, wait in enumerate([15, 30, 60]):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as e:
+            print("구글에서 온 에러 내용:", e.read().decode("utf-8", "ignore"))
+            if e.code == 429 and attempt < 2:
+                print(f"속도 제한(429)이 걸렸습니다. {wait}초 기다렸다가 다시 시도합니다.")
+                time.sleep(wait)
+                continue
+            raise
 
 
 def get_auth_code(client_id):
@@ -359,6 +367,7 @@ def main():
             print("주소:", post.get("url"))
             published.add(title)
             save_published(published)
+            time.sleep(2)  # 글을 연달아 올릴 때 속도 제한에 걸리지 않게 잠깐 쉽니다.
             continue
         post_url = BLOGGER_API + "/blogs/" + blog_id + "/posts/"
         if draft:
@@ -373,6 +382,7 @@ def main():
         print("주소:", post.get("url"))
         published.add(title)
         save_published(published)
+        time.sleep(2)  # 글을 연달아 올릴 때 속도 제한에 걸리지 않게 잠깐 쉽니다.
         if draft:
             print("초안으로 저장했습니다. Blogger에서 확인하고 발행 버튼을 눌러주세요.")
 
